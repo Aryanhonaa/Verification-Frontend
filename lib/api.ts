@@ -8,6 +8,7 @@ import type {
   DegreeLevel,
   ProjectSource,
 } from "./types";
+import { withGatewayRetry } from "./gatewayRetry";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"
@@ -66,21 +67,31 @@ export function apiErrorMessage(data: unknown, status: number): string {
   return specific || error || message || `Request failed (${status})`;
 }
 
+/**
+ * `retry`: try again after a proxy 429 / 502 / 503 / 504 or a dropped
+ * connection. On by default for GET; reads that are safe to repeat opt in.
+ */
 async function api<T>(
   path: string,
-  init: RequestInit = {},
+  init: RequestInit & { retry?: boolean } = {},
 ): Promise<T> {
-  const headers = new Headers(init.headers);
+  const { retry, ...requestInit } = init;
+  const headers = new Headers(requestInit.headers);
   headers.set("X-Client-Id", getClientId());
-  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+  if (requestInit.body && !(requestInit.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
-  const data = await res.json().catch(() => ({}));
+  const send = async () => {
+    const res = await fetch(`${API_URL}${path}`, { ...requestInit, headers });
+    const data: unknown = await res.json().catch(() => ({}));
+    return { status: res.status, ok: res.ok, data };
+  };
+  const repeatable = retry ?? (!requestInit.method || requestInit.method === "GET");
+  const res = repeatable ? await withGatewayRetry(send) : await send();
   if (!res.ok) {
-    throw new Error(apiErrorMessage(data, res.status));
+    throw new Error(apiErrorMessage(res.data, res.status));
   }
-  return data as T;
+  return res.data as T;
 }
 
 export async function createCase(): Promise<{ id: string }> {
@@ -227,10 +238,10 @@ export async function startRead(
   if (section === "education" && degreeLevel) {
     return api(
       `/cases/${caseId}/read/education/${encodeURIComponent(degreeLevel)}`,
-      { method: "POST" },
+      { method: "POST", retry: true },
     );
   }
-  return api(`/cases/${caseId}/read/${section}`, { method: "POST" });
+  return api(`/cases/${caseId}/read/${section}`, { method: "POST", retry: true });
 }
 
 export async function saveDraft(
@@ -332,6 +343,7 @@ export async function extractTranscriptData(
   return api(`/cases/${caseId}/transcript-data`, {
     method: "POST",
     body: JSON.stringify({ force: opts?.force ?? false }),
+    retry: true,
   });
 }
 
@@ -380,7 +392,7 @@ export async function uploadPriorStudyTranscript(
 export async function readPriorStudySubjects(
   caseId: string,
 ): Promise<import("./types").TranscriptDataSummary> {
-  return api(`/cases/${caseId}/lateral-entry/prior-subjects`, { method: "POST" });
+  return api(`/cases/${caseId}/lateral-entry/prior-subjects`, { method: "POST", retry: true });
 }
 
 export async function getAssessment(
