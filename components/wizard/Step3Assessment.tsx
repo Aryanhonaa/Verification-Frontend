@@ -1287,10 +1287,12 @@ export function Step3Assessment({
   }, [candidates, primaryCandidate]);
 
   const gateBlocked = isGateBlocked(assessment);
+  const noSubjects = (assessment?.extractedSubjects ?? []).length === 0;
   // "Check an ANZSCO" button + popup: sits on the Top matches header (or alone at the top when that is hidden).
   const anzscoCheck =
     assessment &&
     onCheckOccupation &&
+    !noSubjects &&
     !(assessment.gate1?.result === "manual_review" && onRunManualOccupation) ? (
       <AnzscoCheck
         onCheck={onCheckOccupation}
@@ -1545,6 +1547,18 @@ export function Step3Assessment({
             )}
           </section>
 
+          {noSubjects ? (
+            <section
+              aria-label="No subjects found"
+              className="rounded-2xl border border-line bg-card p-5"
+            >
+              <h2 className="text-base font-semibold text-ink">No subjects found</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                {assessment.explanation || "No subjects were found in the transcript."}
+              </p>
+            </section>
+          ) : null}
+
           {assessment.lateralEntry?.priorSubjects?.length ? (
             <PriorStudySubjects
               names={assessment.lateralEntry.priorSubjects}
@@ -1566,7 +1580,7 @@ export function Step3Assessment({
             <LateralEntryLine view={assessment.lateralEntry} />
           ) : null}
 
-          {assessment.gate1?.result === "manual_review" && onRunManualOccupation ? (
+          {assessment.gate1?.result === "manual_review" && onRunManualOccupation && !noSubjects ? (
             <ManualOccupationPicker
               key={assessment.assessorSelected?.occupationId ?? "none"}
               current={assessment.assessorSelected}
@@ -1946,25 +1960,27 @@ export function Step3Assessment({
                   </div>
                   <button
                     type="button"
-                    disabled={assessment.workflowRouting?.allowRisk === false}
+                    disabled={noSubjects || assessment.workflowRouting?.allowRisk === false}
                     onClick={() => {
-                      if (assessment.workflowRouting?.allowRisk === false) return;
+                      if (noSubjects || assessment.workflowRouting?.allowRisk === false) return;
                       setConfirmedCode(selected.anzscoCode);
                       onConfirmOccupation?.(selected);
                     }}
                     className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                      assessment.workflowRouting?.allowRisk === false
+                      noSubjects || assessment.workflowRouting?.allowRisk === false
                         ? "cursor-not-allowed bg-surface-tint text-ink-muted"
                         : confirmedCode === selected.anzscoCode
                           ? "bg-brand-dark text-white"
                           : "bg-brand text-white shadow-[0_6px_16px_rgba(146,86,169,0.22)] hover:bg-brand-dark"
                     }`}
                   >
-                    {assessment.workflowRouting?.allowRisk === false
-                      ? "Risk blocked — needs intervention"
-                      : confirmedCode === selected.anzscoCode
-                        ? "Continue to risk →"
-                        : "Select & continue to risk"}
+                    {noSubjects
+                      ? "Select & continue to risk"
+                      : assessment.workflowRouting?.allowRisk === false
+                        ? "Risk blocked — needs intervention"
+                        : confirmedCode === selected.anzscoCode
+                          ? "Continue to risk →"
+                          : "Select & continue to risk"}
                   </button>
                 </div>
 
