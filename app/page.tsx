@@ -378,17 +378,22 @@ export default function Home() {
 
   useEffect(() => {
     if (!caseId) return;
-    let delay = 1500;
+    let delay = 3000;
     let alive = true;
 
     const tick = async () => {
       try {
+        // Share the refresh sequence with upload refreshes so a slow poll
+        // cannot overwrite a newer document list (badges stuck on Processing).
+        const seq = ++refreshSeq.current;
         const row = await getCase(caseId);
-        if (!alive) return;
+        if (!alive || seq !== refreshSeq.current) {
+          if (alive) pollRef.current = setTimeout(tick, delay);
+          return;
+        }
         const busy = row.documents.some((d) =>
           ["QUEUED", "EXTRACTING"].includes(d.status),
         );
-        // Avoid clobbering local edits while polling statuses
         setPayload((prev) =>
           prev
             ? {
@@ -403,7 +408,8 @@ export default function Home() {
         setStaleHint(
           (row.readJobs ?? []).some((j) => j.stale && j.status === "DONE"),
         );
-        delay = busy ? 1500 : Math.min(delay * 1.4, 8000);
+        // Keep a steady 3s poll while any document is Processing; back off when idle.
+        delay = busy ? 3000 : Math.min(delay * 1.4, 8000);
       } catch {
         delay = Math.min(delay * 1.5, 10000);
       }
@@ -412,7 +418,7 @@ export default function Home() {
       }
     };
 
-    pollRef.current = setTimeout(tick, delay);
+    pollRef.current = setTimeout(tick, 3000);
     return () => {
       alive = false;
       if (pollRef.current) clearTimeout(pollRef.current);

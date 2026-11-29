@@ -1293,6 +1293,16 @@ export function Step3Assessment({
   const notUsedQualifications = businessDegree
     ? []
     : (assessment?.gate1?.qualifications ?? []).filter((q) => q.notUsedForAssessment);
+  const notUsedLevels = new Set<string>(
+    notUsedQualifications.map((q) => q.level).filter((level) => level !== "unknown"),
+  );
+  const extractedSubjects = assessment?.extractedSubjects ?? [];
+  const usedSubjects = notUsedLevels.size
+    ? extractedSubjects.filter((s) => !notUsedLevels.has(s.qualification))
+    : extractedSubjects;
+  const unusedSubjects = notUsedLevels.size
+    ? extractedSubjects.filter((s) => notUsedLevels.has(s.qualification))
+    : [];
   // "Check an ANZSCO" button + popup: sits on the Top matches header (or alone at the top when that is hidden).
   // Never for a business degree: its Continue would lock an occupation without manual review.
   const anzscoCheck =
@@ -1529,7 +1539,8 @@ export function Step3Assessment({
                 Extracted subjects
               </p>
               <p className="text-xs font-medium tabular-nums text-ink-faint">
-                {(assessment.extractedSubjects ?? []).length} subjects
+                {usedSubjects.length}
+                {unusedSubjects.length ? ` used · ${unusedSubjects.length} not used` : " subjects"}
               </p>
             </div>
             {assessment.extraction?.partial ? (
@@ -1540,9 +1551,9 @@ export function Step3Assessment({
                 Some pages couldn&apos;t be read. Retry the read in Transcript data.
               </p>
             ) : null}
-            {(assessment.extractedSubjects ?? []).length ? (
+            {usedSubjects.length ? (
               <ul className="grid max-h-64 gap-1.5 overflow-y-auto overscroll-contain sm:grid-cols-2 [scrollbar-gutter:stable]">
-                {(assessment.extractedSubjects ?? []).map((s, i) => (
+                {usedSubjects.map((s, i) => (
                   <li
                     key={`ex-${s.name}-${i}`}
                     className="rounded-lg bg-surface-subtle px-2.5 py-2 text-xs leading-snug text-ink"
@@ -1564,6 +1575,29 @@ export function Step3Assessment({
                 No subjects extracted from the transcript.
               </p>
             )}
+            {unusedSubjects.length ? (
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  Not used for assessment
+                </p>
+                <ul className="grid max-h-40 gap-1.5 overflow-y-auto overscroll-contain sm:grid-cols-2 [scrollbar-gutter:stable]">
+                  {unusedSubjects.map((s, i) => (
+                    <li
+                      key={`unused-${s.name}-${i}`}
+                      className="rounded-lg bg-surface-tint/60 px-2.5 py-2 text-xs leading-snug text-ink-muted"
+                    >
+                      <span className="font-medium">{s.name}</span>
+                      {s.qualification && s.qualification !== "unknown" ? (
+                        <span className="ml-1.5 text-ink-faint">· {s.qualification}</span>
+                      ) : null}
+                      <span className="ml-1.5 text-[10px] uppercase tracking-wide text-ink-faint">
+                        not used
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
 
           {noSubjects ? (
