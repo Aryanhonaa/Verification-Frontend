@@ -19,6 +19,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, FOCUS_RING, Spinner } from "./UploadTile";
 import { DurationStatusPill, formatCountedDuration, formatYears } from "./transcriptUi";
 import { LateralEntrySection } from "./LateralEntryCard";
 import { engineeringCheckboxChecked } from "@/lib/engineeringTitle";
+import { continueBlockReason } from "@/lib/fieldConflict";
 
 /** Correction from the study duration row; undefined = unchanged, null = clear. */
 export type DurationCorrection = {
@@ -94,7 +95,13 @@ export function Step2Confirmation({
     setLateralDialog(true);
   }
   // A missing duration does not block: Gate 1 sends it to manual review.
-  const canContinue = Boolean(transcriptData) && !transcriptLoading && !lateralOpen;
+  const blockReason = continueBlockReason({
+    hasTranscriptData: Boolean(transcriptData),
+    loading: transcriptLoading,
+    lateralOpen,
+    subjectCount: transcriptData?.subjectCount,
+  });
+  const canContinue = blockReason == null;
 
   return (
     <div>
@@ -281,21 +288,22 @@ export function Step2Confirmation({
         >
           Back
         </button>
-        <button
-          type="button"
-          onClick={lateralOpen ? () => setLateralDialog(true) : onNext}
-          disabled={nextBusy || (!canContinue && !lateralOpen)}
-          title={
-            canContinue
-              ? undefined
-              : lateralOpen
-                ? "Answer the lateral-entry question first"
-                : "Waiting for transcript data"
-          }
-          className="rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-white shadow-[0_6px_16px_rgba(146,86,169,0.25)] disabled:opacity-60 hover:bg-brand-dark"
-        >
-          {nextBusy ? "Assessing…" : "Continue to ANZSCO assessment"}
-        </button>
+        <div className="flex items-center gap-3">
+          {blockReason === "No subjects found" ? (
+            <p role="status" className="text-sm text-ink-muted">
+              No subjects found
+            </p>
+          ) : null}
+          <button
+            type="button"
+            onClick={lateralOpen ? () => setLateralDialog(true) : onNext}
+            disabled={nextBusy || (!canContinue && !lateralOpen)}
+            title={blockReason ?? undefined}
+            className="rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-white shadow-[0_6px_16px_rgba(146,86,169,0.25)] disabled:opacity-60 hover:bg-brand-dark"
+          >
+            {nextBusy ? "Assessing…" : "Continue to ANZSCO assessment"}
+          </button>
+        </div>
       </div>
     </div>
   );

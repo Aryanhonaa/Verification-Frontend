@@ -24,6 +24,7 @@ import {
   uploadDocument,
 } from "@/lib/api";
 import { partitionUploads } from "@/lib/uploadBatch";
+import { hasFieldConflict } from "@/lib/fieldConflict";
 import {
   AWARD_LEVEL_FIELD,
   AWARD_LEVEL_OPTIONS,
@@ -1427,7 +1428,7 @@ function EducationBlock({
           value={value.degreeTitle || ""}
           confidence={meta("degreeTitle")?.confidence}
           source={docTypeFor("degreeTitle")}
-          conflict={Boolean(meta("degreeTitle")?.alternatives?.length)}
+          conflict={hasFieldConflict(meta("degreeTitle")?.alternatives)}
           alternatives={meta("degreeTitle")?.alternatives}
           onPickAlt={(v) => onChange("degreeTitle", v)}
           onChange={(v) => onChange("degreeTitle", v)}
@@ -1438,7 +1439,7 @@ function EducationBlock({
           value={value.institution || ""}
           confidence={meta("institution")?.confidence}
           source={docTypeFor("institution")}
-          conflict={Boolean(meta("institution")?.alternatives?.length)}
+          conflict={hasFieldConflict(meta("institution")?.alternatives)}
           alternatives={meta("institution")?.alternatives}
           onPickAlt={(v) => onChange("institution", v)}
           onChange={(v) => onChange("institution", v)}
@@ -1448,7 +1449,7 @@ function EducationBlock({
           value={value.country || ""}
           confidence={meta("country")?.confidence}
           source={docTypeFor("country")}
-          conflict={Boolean(meta("country")?.alternatives?.length)}
+          conflict={hasFieldConflict(meta("country")?.alternatives)}
           alternatives={meta("country")?.alternatives}
           onPickAlt={(v) => onChange("country", v)}
           onChange={(v) => onChange("country", v)}
