@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { hasLateralEntryStatus, LateralEntryPill } from "./LateralEntryPill";
+import { BusinessDegreeBanner } from "./BusinessDegree";
 import type {
   AssessmentResult,
   DegreeLevel,
@@ -262,6 +263,9 @@ export function Step5FinalReview({
       </header>
 
       <div className="space-y-4">
+        {assessment?.gate1?.businessDegree ? (
+          <BusinessDegreeBanner flag={assessment.gate1.businessDegree} compact />
+        ) : null}
         {/* Hero — nominated occupation */}
         <section className="rounded-2xl border border-brand-muted bg-brand-soft p-5 shadow-[0_8px_24px_rgba(146,86,169,0.12)] sm:p-6">
           {occupation ? (

@@ -25,6 +25,8 @@ import {
 } from "@/lib/api";
 import { partitionUploads } from "@/lib/uploadBatch";
 import { hasFieldConflict } from "@/lib/fieldConflict";
+import { businessTaggedLevels } from "@/lib/businessDegree";
+import { BusinessDegreeTag } from "@/components/wizard/BusinessDegree";
 import {
   AWARD_LEVEL_FIELD,
   AWARD_LEVEL_OPTIONS,
@@ -520,6 +522,15 @@ export default function Home() {
   const visibleLevels = useMemo(
     () => sortDegreeLevels(selectedLevels),
     [selectedLevels],
+  );
+  // Business-degree tag as soon as a title / field is read or typed.
+  const businessLevels = businessTaggedLevels(
+    visibleLevels.map((level) => ({
+      degreeLevel: level,
+      title: qualifications[level]?.degreeTitle,
+      field: fieldSources.find((f) => f.field === FIELD_OF_STUDY_FIELD && f.degreeLevel === level)?.finalValue,
+    })),
+    engineeringTitledDegree,
   );
 
   function docsForLevel(level: DegreeLevel) {
@@ -1175,6 +1186,7 @@ export default function Home() {
               <EducationBlock
                 key={level}
                 degreeLevel={level}
+                businessDegree={businessLevels.has(level)}
                 value={q}
                 documents={documents}
                 fieldMeta={(field) => fieldMeta(field, level)}
@@ -1346,6 +1358,7 @@ function levelMismatchNotes(
 
 function EducationBlock({
   degreeLevel,
+  businessDegree,
   value,
   documents,
   fieldMeta,
@@ -1361,6 +1374,8 @@ function EducationBlock({
   onFieldFinal,
 }: {
   degreeLevel: DegreeLevel;
+  /** Business Bachelor / Master / PhD: tagged for manual review. */
+  businessDegree: boolean;
   value: Bachelors;
   documents: CaseDocument[];
   fieldMeta: (field: string) => FieldSource | undefined;
@@ -1409,6 +1424,11 @@ function EducationBlock({
         }
       />
       {error ? <p role="alert" className="mb-3 text-sm text-[#b45309]">{error}</p> : null}
+      {businessDegree ? (
+        <div className="mb-3">
+          <BusinessDegreeTag />
+        </div>
+      ) : null}
       {levelNotes.length ? (
         <div className="mb-3 flex flex-wrap gap-2">
           {levelNotes.map((note) => (

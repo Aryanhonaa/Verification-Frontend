@@ -430,7 +430,7 @@ export async function patchRiskCompetence(
 /** Step 6 — saved approve / reject decision (null when still pending). */
 export async function getCaseReview(
   caseId: string,
-): Promise<{ review: CaseReview | null }> {
+): Promise<{ review: CaseReview | null; businessDegree?: import("./types").BusinessDegreeFlag | null }> {
   return api(`/cases/${caseId}/review`);
 }
 

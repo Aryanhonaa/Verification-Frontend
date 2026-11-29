@@ -302,7 +302,18 @@ export type Gate1Decision = {
   creditConversionNote?: string | null;
   /** Engineering decision for the qualification that decided the gate (null when none). */
   engineering: EngineeringDecision | null;
+  /** Set when a business degree sent the case to manual review (absent on older results). */
+  businessDegree?: BusinessDegreeFlag | null;
   notes: string[];
+};
+
+/** Business Bachelor / Master / Doctorate: manual review, not automatic scoring. */
+export type BusinessDegreeFlag = {
+  title: string | null;
+  field: string | null;
+  /** The business keyword that matched. */
+  keyword: string;
+  reason: string;
 };
 
 /** Legacy Step 1 routing (results saved before Gate 1). */
@@ -946,6 +957,9 @@ export type ClientSummary = {
   riskLevel: string | null;
   overallPct: number | null;
   documentCount: number;
+  /** Business degree: the case goes to manual review (absent before the API sent it). */
+  manualReview?: boolean;
+  businessDegree?: BusinessDegreeFlag | null;
   verification: ClientVerification;
   reviewStatus: CaseReviewStatus | null;
   reviewComment: string | null;

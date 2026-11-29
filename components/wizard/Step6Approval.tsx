@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { getCaseReview, saveCaseReview } from "@/lib/api";
 import {
   CASE_REVIEW_COMMENT_MAX,
+  type BusinessDegreeFlag,
   type CaseReview,
   type CaseReviewStatus,
 } from "@/lib/types";
+import { BusinessDegreeBanner } from "./BusinessDegree";
 
 const LABEL =
   "text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted";
@@ -49,6 +51,7 @@ export function Step6Approval({
   onBack: () => void;
 }) {
   const [saved, setSaved] = useState<CaseReview | null>(null);
+  const [businessDegree, setBusinessDegree] = useState<BusinessDegreeFlag | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [choice, setChoice] = useState<CaseReviewStatus | null>(null);
@@ -64,6 +67,7 @@ export function Step6Approval({
       .then((res) => {
         if (!alive) return;
         setSaved(res.review);
+        setBusinessDegree(res.businessDegree ?? null);
         setChoice(res.review?.status ?? null);
         setComment(res.review?.comment ?? "");
         setLoadError(null);
@@ -126,6 +130,7 @@ export function Step6Approval({
         <p className="text-sm text-ink-muted">No case is open.</p>
       ) : (
         <div className="space-y-4">
+          {businessDegree ? <BusinessDegreeBanner flag={businessDegree} compact /> : null}
           {/* Current saved status */}
           <section className={CARD}>
             <p className={`${LABEL} mb-3`}>Current status</p>

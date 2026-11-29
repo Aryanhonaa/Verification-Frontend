@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import type { ClientFilter, ClientSummary, ClientsResponse } from "@/lib/types";
 import { formatPct, riskBadge } from "@/lib/riskDisplay";
+import { ManualReviewBadge } from "@/components/wizard/BusinessDegree";
 
 const TABS: Array<{ value: ClientFilter; label: string }> = [
   { value: "all", label: "All" },
@@ -86,6 +87,9 @@ function ClientCard({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {client.manualReview ? (
+              <ManualReviewBadge title={client.businessDegree?.reason} />
+            ) : null}
             {risk ? (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${risk.className}`}

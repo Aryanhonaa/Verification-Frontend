@@ -20,6 +20,7 @@ import { SpecialisationCard } from "./SpecialisationCard";
 import { AssociateFallbackCard } from "./AssociateFallbackCard";
 import { FOCUS_RING } from "./UploadTile";
 import { Gate1Box } from "./Gate1Box";
+import { BusinessDegreeBanner } from "./BusinessDegree";
 import { LateralEntryLine } from "./LateralEntryCard";
 import { ManualOccupationPicker } from "./ManualOccupationPicker";
 import { QualificationEvidenceBox } from "./QualificationEvidenceBox";
@@ -1288,11 +1289,14 @@ export function Step3Assessment({
 
   const gateBlocked = isGateBlocked(assessment);
   const noSubjects = (assessment?.extractedSubjects ?? []).length === 0;
+  const businessDegree = assessment?.gate1?.businessDegree ?? null;
   // "Check an ANZSCO" button + popup: sits on the Top matches header (or alone at the top when that is hidden).
+  // Never for a business degree: its Continue would lock an occupation without manual review.
   const anzscoCheck =
     assessment &&
     onCheckOccupation &&
     !noSubjects &&
+    !businessDegree &&
     !(assessment.gate1?.result === "manual_review" && onRunManualOccupation) ? (
       <AnzscoCheck
         onCheck={onCheckOccupation}
@@ -1430,6 +1434,7 @@ export function Step3Assessment({
 
       {assessment && !loading ? (
         <div className="space-y-4">
+          {businessDegree ? <BusinessDegreeBanner flag={businessDegree} /> : null}
           {assessment.workflowRouting && assessment.workflowRouting.kind !== "ok" ? (
             <div
               role="status"

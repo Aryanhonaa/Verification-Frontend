@@ -20,6 +20,8 @@ import { DurationStatusPill, formatCountedDuration, formatYears } from "./transc
 import { LateralEntrySection } from "./LateralEntryCard";
 import { engineeringCheckboxChecked } from "@/lib/engineeringTitle";
 import { continueBlockReason } from "@/lib/fieldConflict";
+import { businessTaggedLevels } from "@/lib/businessDegree";
+import { BusinessDegreeTag } from "./BusinessDegree";
 
 /** Correction from the study duration row; undefined = unchanged, null = clear. */
 export type DurationCorrection = {
@@ -82,6 +84,14 @@ export function Step2Confirmation({
   );
   const summaryFor = (level: DegreeLevel) =>
     transcriptData?.qualifications.find((q) => q.degreeLevel === level) ?? null;
+  const businessLevels = businessTaggedLevels(
+    blocks.map((b) => ({
+      degreeLevel: b.degreeLevel,
+      title: qualifications[b.degreeLevel]?.degreeTitle,
+      field: summaryFor(b.degreeLevel)?.fieldOfStudy,
+    })),
+    engineeringTitledDegree,
+  );
   const lateral = transcriptData?.lateralEntry ?? null;
   const showLateral =
     Boolean(caseId) && !transcriptLoading && lateral != null && lateral.route !== 1 && selectedLevels.includes("bachelor");
@@ -132,9 +142,12 @@ export function Step2Confirmation({
                 key={block.degreeLevel}
                 className="rounded-xl border border-line bg-surface-subtle px-4 py-3"
               >
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                  {block.label}
-                </p>
+                <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    {block.label}
+                  </p>
+                  {businessLevels.has(block.degreeLevel) ? <BusinessDegreeTag withNote /> : null}
+                </div>
                 <dl className="grid gap-2 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-ink-muted">Degree title</dt>
