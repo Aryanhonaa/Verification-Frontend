@@ -216,6 +216,13 @@ export async function setEngineeringTitledDegree(
   });
 }
 
+export async function retryDocument(
+  caseId: string,
+  docId: string,
+): Promise<void> {
+  await api(`/cases/${caseId}/documents/${docId}/retry`, { method: "POST" });
+}
+
 export async function deleteDocument(
   caseId: string,
   docId: string,

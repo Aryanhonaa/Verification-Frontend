@@ -7,6 +7,7 @@ import {
   saveEngineeringManagerAnswers,
   createCase,
   deleteDocument,
+  retryDocument,
   extractTranscriptData,
   getCase,
   getRiskAssessment,
@@ -530,6 +531,17 @@ export default function Home() {
     if (!caseId) return;
     await deleteDocument(caseId, docId);
     await refreshCase();
+  }
+
+  async function onRetryDoc(docId: string) {
+    if (!caseId) return;
+    try {
+      await retryDocument(caseId, docId);
+      setUploadError(null);
+      await refreshCase();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : String(err));
+    }
   }
 
   const cvDocs = useMemo(
@@ -1169,6 +1181,7 @@ export default function Home() {
               disabled={!caseId}
               onUpload={(files) => void onUpload(files, "CV")}
               onDelete={(id) => void onDeleteDoc(id)}
+              onRetry={(id) => void onRetryDoc(id)}
             />
           </div>
 
@@ -1181,6 +1194,7 @@ export default function Home() {
               disabled={!caseId}
               onUpload={(type, files) => void onUpload(files, type, level)}
               onDelete={(id) => void onDeleteDoc(id)}
+              onRetry={(id) => void onRetryDoc(id)}
             />
           ))}
 
@@ -1535,6 +1549,7 @@ function LevelDocsSection({
   disabled,
   onUpload,
   onDelete,
+  onRetry,
 }: {
   degreeLevel: DegreeLevel;
   documents: CaseDocument[];
@@ -1542,6 +1557,7 @@ function LevelDocsSection({
   disabled: boolean;
   onUpload: (type: "TRANSCRIPT" | "CERTIFICATE", files: File[]) => void;
   onDelete: (docId: string) => void;
+  onRetry: (docId: string) => void;
 }) {
   const label = DEGREE_LEVEL_LABELS[degreeLevel];
   const transcripts = documents.filter(
@@ -1568,6 +1584,7 @@ function LevelDocsSection({
           disabled={disabled}
           onUpload={(files) => onUpload("TRANSCRIPT", files)}
           onDelete={onDelete}
+          onRetry={onRetry}
         />
         <DocUploadBlock
           title="Certificate"
@@ -1577,6 +1594,7 @@ function LevelDocsSection({
           disabled={disabled}
           onUpload={(files) => onUpload("CERTIFICATE", files)}
           onDelete={onDelete}
+          onRetry={onRetry}
         />
       </div>
     </div>
@@ -1592,6 +1610,7 @@ function DocUploadBlock({
   disabled,
   onUpload,
   onDelete,
+  onRetry,
 }: {
   title: string;
   hint?: string;
@@ -1600,6 +1619,7 @@ function DocUploadBlock({
   disabled: boolean;
   onUpload: (files: File[]) => void;
   onDelete: (docId: string) => void;
+  onRetry: (docId: string) => void;
 }) {
   return (
     <div className="flex h-full flex-col rounded-xl border border-line bg-surface p-3.5">
@@ -1619,7 +1639,12 @@ function DocUploadBlock({
       {docs.length ? (
         <ul className="mb-2.5 space-y-2" aria-label={`${title} files`}>
           {docs.map((doc) => (
-            <DocRow key={doc.id} doc={doc} onDelete={() => onDelete(doc.id)} />
+            <DocRow
+              key={doc.id}
+              doc={doc}
+              onDelete={() => onDelete(doc.id)}
+              onRetry={() => onRetry(doc.id)}
+            />
           ))}
         </ul>
       ) : null}
@@ -1641,9 +1666,11 @@ function DocUploadBlock({
 function DocRow({
   doc,
   onDelete,
+  onRetry,
 }: {
   doc: CaseDocument;
   onDelete: () => void;
+  onRetry: () => void;
 }) {
   const status =
     doc.status === "DONE"
@@ -1670,7 +1697,17 @@ function DocRow({
           </>
         }
         actions={
-          <button
+          <>
+            {status === "failed" ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium text-brand ring-1 ring-brand-muted hover:bg-brand-soft ${FOCUS_RING}`}
+              >
+                Retry
+              </button>
+            ) : null}
+            <button
             type="button"
             onClick={onDelete}
             aria-label={`Delete ${doc.originalName}`}
@@ -1681,6 +1718,7 @@ function DocRow({
               <path d="M5.3 4.2L10 8.9l4.7-4.7 1.1 1.1-4.7 4.7 4.7 4.7-1.1 1.1-4.7-4.7-4.7 4.7-1.1-1.1 4.7-4.7-4.7-4.7z" />
             </svg>
           </button>
+          </>
         }
       />
     </li>
