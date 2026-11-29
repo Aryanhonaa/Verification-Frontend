@@ -20,7 +20,7 @@ import { DurationStatusPill, formatCountedDuration, formatYears } from "./transc
 import { LateralEntrySection } from "./LateralEntryCard";
 import { engineeringCheckboxChecked } from "@/lib/engineeringTitle";
 import { continueBlockReason } from "@/lib/fieldConflict";
-import { businessTaggedLevels } from "@/lib/businessDegree";
+import { businessDegreeTags } from "@/lib/businessDegree";
 import { BusinessDegreeTag } from "./BusinessDegree";
 
 /** Correction from the study duration row; undefined = unchanged, null = clear. */
@@ -84,7 +84,7 @@ export function Step2Confirmation({
   );
   const summaryFor = (level: DegreeLevel) =>
     transcriptData?.qualifications.find((q) => q.degreeLevel === level) ?? null;
-  const businessLevels = businessTaggedLevels(
+  const businessTags = businessDegreeTags(
     blocks.map((b) => ({
       degreeLevel: b.degreeLevel,
       title: qualifications[b.degreeLevel]?.degreeTitle,
@@ -146,7 +146,9 @@ export function Step2Confirmation({
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     {block.label}
                   </p>
-                  {businessLevels.has(block.degreeLevel) ? <BusinessDegreeTag withNote /> : null}
+                  {businessTags.has(block.degreeLevel) ? (
+                    <BusinessDegreeTag kind={businessTags.get(block.degreeLevel)} withNote />
+                  ) : null}
                 </div>
                 <dl className="grid gap-2 text-sm sm:grid-cols-2">
                   <div>

@@ -20,7 +20,7 @@ import { SpecialisationCard } from "./SpecialisationCard";
 import { AssociateFallbackCard } from "./AssociateFallbackCard";
 import { FOCUS_RING } from "./UploadTile";
 import { Gate1Box } from "./Gate1Box";
-import { BusinessDegreeBanner } from "./BusinessDegree";
+import { BusinessDegreeBanner, NotUsedForAssessmentNote } from "./BusinessDegree";
 import { LateralEntryLine } from "./LateralEntryCard";
 import { ManualOccupationPicker } from "./ManualOccupationPicker";
 import { QualificationEvidenceBox } from "./QualificationEvidenceBox";
@@ -1290,6 +1290,9 @@ export function Step3Assessment({
   const gateBlocked = isGateBlocked(assessment);
   const noSubjects = (assessment?.extractedSubjects ?? []).length === 0;
   const businessDegree = assessment?.gate1?.businessDegree ?? null;
+  const notUsedQualifications = businessDegree
+    ? []
+    : (assessment?.gate1?.qualifications ?? []).filter((q) => q.notUsedForAssessment);
   // "Check an ANZSCO" button + popup: sits on the Top matches header (or alone at the top when that is hidden).
   // Never for a business degree: its Continue would lock an occupation without manual review.
   const anzscoCheck =
@@ -1435,6 +1438,17 @@ export function Step3Assessment({
       {assessment && !loading ? (
         <div className="space-y-4">
           {businessDegree ? <BusinessDegreeBanner flag={businessDegree} /> : null}
+          {notUsedQualifications.map((q) => (
+            <NotUsedForAssessmentNote
+              key={`${q.level}-${q.title ?? ""}`}
+              title={q.title || "This qualification"}
+              reason={
+                q.businessDegree
+                  ? `Business degree (matched "${q.businessDegree.keyword}"); the engineering qualification is assessed and only its subjects are matched.`
+                  : "Not an engineering qualification; the engineering qualification is assessed and only its subjects are matched."
+              }
+            />
+          ))}
           {assessment.workflowRouting && assessment.workflowRouting.kind !== "ok" ? (
             <div
               role="status"

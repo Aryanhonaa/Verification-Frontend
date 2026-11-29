@@ -22,3 +22,36 @@ export function partitionUploads<T extends UploadCandidate>(
   }
   return { accepted, errors };
 }
+
+/**
+ * Upload state per slot ("CV", "TRANSCRIPT:bachelor", "CERTIFICATE:master" …):
+ * uploads in one slot never clear another slot's busy state or errors.
+ */
+export type SlotUploads = {
+  /** Uploads still running per slot. */
+  busy: Readonly<Record<string, number>>;
+  /** Last error text per slot. */
+  errors: Readonly<Record<string, string>>;
+};
+
+export const NO_SLOT_UPLOADS: SlotUploads = { busy: {}, errors: {} };
+
+export function startSlotUpload(s: SlotUploads, key: string): SlotUploads {
+  const errors = { ...s.errors };
+  delete errors[key];
+  return { busy: { ...s.busy, [key]: (s.busy[key] ?? 0) + 1 }, errors };
+}
+
+export function finishSlotUpload(s: SlotUploads, key: string, errors: readonly string[]): SlotUploads {
+  const busy = { ...s.busy };
+  const left = (busy[key] ?? 1) - 1;
+  if (left > 0) busy[key] = left;
+  else delete busy[key];
+  const nextErrors = { ...s.errors };
+  if (errors.length) nextErrors[key] = errors.join("; ");
+  return { busy, errors: nextErrors };
+}
+
+export function slotBusy(s: SlotUploads, key: string): boolean {
+  return (s.busy[key] ?? 0) > 0;
+}

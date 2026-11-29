@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { businessKeyword, businessTaggedLevels } from "./businessDegree";
+import { businessDegreeTags, businessKeyword } from "./businessDegree";
 
 /** Same titles as Verification-backend src/assess/businessDegree.test.ts (the two matchers must agree). */
 const KEYWORD_CASES: Array<[string, string | null, string | null]> = [
@@ -33,14 +33,25 @@ describe("business keyword", () => {
 
 describe("business tag on the qualification", () => {
   const bba = { degreeLevel: "bachelor", title: "Bachelor of Business Administration" };
+  const mba = { degreeLevel: "master", title: "Master of Business Administration (MBA)", field: "Finance" };
 
-  it("tags a business degree as soon as its title is read", () => {
-    assert.deepEqual([...businessTaggedLevels([bba])], ["bachelor"]);
+  it("a business degree alone is tagged for manual review as soon as its title is read", () => {
+    assert.deepEqual([...businessDegreeTags([bba])], [["bachelor", "manual_review"]]);
   });
 
-  it("no tag with an engineering qualification on file, the engineering tick, or a diploma", () => {
-    assert.equal(businessTaggedLevels([bba, { degreeLevel: "diploma", title: "Diploma in Civil Engineering" }]).size, 0);
-    assert.equal(businessTaggedLevels([bba], true).size, 0);
-    assert.equal(businessTaggedLevels([{ degreeLevel: "diploma", title: "Diploma of Business" }]).size, 0);
+  it("B.Tech + MBA: the MBA is tagged not used for assessment, the B.Tech is not tagged", () => {
+    const btech = { degreeLevel: "bachelor", title: "B. Tech. ELECTRONICS & COMMUNICATION ENGINEERING" };
+    assert.deepEqual([...businessDegreeTags([mba, btech])], [["master", "not_used"]]);
+    assert.deepEqual([...businessDegreeTags([mba, btech], true)], [["master", "not_used"]]);
+  });
+
+  it("the engineering tick belongs to the other degree, never to the business degree", () => {
+    const btech = { degreeLevel: "bachelor", title: "Bachelor of Technology" };
+    assert.deepEqual([...businessDegreeTags([mba, btech], true)], [["master", "not_used"]]);
+    assert.deepEqual([...businessDegreeTags([bba], true)], [["bachelor", "manual_review"]]);
+  });
+
+  it("a business diploma is not tagged", () => {
+    assert.equal(businessDegreeTags([{ degreeLevel: "diploma", title: "Diploma of Business" }]).size, 0);
   });
 });

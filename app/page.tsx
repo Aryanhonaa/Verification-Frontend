@@ -23,9 +23,16 @@ import {
   startRead,
   uploadDocument,
 } from "@/lib/api";
-import { partitionUploads } from "@/lib/uploadBatch";
+import {
+  finishSlotUpload,
+  NO_SLOT_UPLOADS,
+  partitionUploads,
+  slotBusy,
+  startSlotUpload,
+  type SlotUploads,
+} from "@/lib/uploadBatch";
 import { hasFieldConflict } from "@/lib/fieldConflict";
-import { businessTaggedLevels } from "@/lib/businessDegree";
+import { businessDegreeTags, type BusinessTagKind } from "@/lib/businessDegree";
 import { BusinessDegreeTag } from "@/components/wizard/BusinessDegree";
 import {
   AWARD_LEVEL_FIELD,
@@ -181,7 +188,7 @@ export default function Home() {
   } | null>(null);
   const [selectedLevels, setSelectedLevels] = useState<DegreeLevel[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [slotUploads, setSlotUploads] = useState<SlotUploads>(NO_SLOT_UPLOADS);
   const [qualifications, setQualifications] = useState<
     Partial<Record<DegreeLevel, Bachelors>>
   >({});
@@ -216,6 +223,7 @@ export default function Home() {
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyRef = useRef(false);
+  const refreshSeq = useRef(0);
   dirtyRef.current = dirty;
 
   const documents = payload?.documents ?? [];
@@ -332,7 +340,9 @@ export default function Home() {
 
   const refreshCaseMeta = useCallback(async () => {
     if (!caseId) return;
+    const seq = ++refreshSeq.current;
     const row = await getCase(caseId);
+    if (seq !== refreshSeq.current) return row;
     setPayload((prev) =>
       prev
         ? {
@@ -359,8 +369,10 @@ export default function Home() {
     if (dirtyRef.current) {
       return refreshCaseMeta();
     }
+    // Uploads in several slots refresh at once: only the newest response applies.
+    const seq = ++refreshSeq.current;
     const row = await getCase(caseId);
-    applyCase(row);
+    if (seq === refreshSeq.current) applyCase(row);
     return row;
   }, [applyCase, caseId, refreshCaseMeta]);
 
@@ -449,8 +461,7 @@ export default function Home() {
     }
     const { accepted, errors } = partitionUploads(selected, MAX_BYTES);
     const key = type === "CV" ? "CV" : `${type}:${degreeLevel}`;
-    setUploadingKey(key);
-    setUploadError(null);
+    setSlotUploads((s) => startSlotUpload(s, key));
     try {
       for (const file of accepted) {
         try {
@@ -468,8 +479,9 @@ export default function Home() {
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     } finally {
-      setUploadingKey(null);
-      if (errors.length) setUploadError(errors.join("; "));
+      const slotLabel =
+        type === "CV" ? "CV" : `${DEGREE_LEVEL_LABELS[degreeLevel!]} ${type === "TRANSCRIPT" ? "transcript" : "certificate"}`;
+      setSlotUploads((s) => finishSlotUpload(s, key, errors.map((e) => `${slotLabel}: ${e}`)));
     }
   }
 
@@ -524,7 +536,7 @@ export default function Home() {
     [selectedLevels],
   );
   // Business-degree tag as soon as a title / field is read or typed.
-  const businessLevels = businessTaggedLevels(
+  const businessTags = businessDegreeTags(
     visibleLevels.map((level) => ({
       degreeLevel: level,
       title: qualifications[level]?.degreeTitle,
@@ -1147,7 +1159,7 @@ export default function Home() {
               title="CV"
               hint="One CV for the whole case — used for work experience and education at every level."
               docs={cvDocs}
-              uploading={uploadingKey === "CV"}
+              uploading={slotBusy(slotUploads, "CV")}
               disabled={!caseId}
               onUpload={(files) => void onUpload(files, "CV")}
               onDelete={(id) => void onDeleteDoc(id)}
@@ -1159,7 +1171,7 @@ export default function Home() {
               key={level}
               degreeLevel={level}
               documents={documents}
-              uploadingKey={uploadingKey}
+              isUploading={(key) => slotBusy(slotUploads, key)}
               disabled={!caseId}
               onUpload={(type, files) => void onUpload(files, type, level)}
               onDelete={(id) => void onDeleteDoc(id)}
@@ -1172,11 +1184,15 @@ export default function Home() {
             </p>
           ) : null}
 
-          {uploadError ? (
-            <p role="alert" className="mt-4 rounded-lg bg-[#fff7ed] px-3 py-2 text-sm text-[#b45309] ring-1 ring-[#fdba74]/60">
-              {uploadError}
+          {[uploadError, ...Object.values(slotUploads.errors)].filter(Boolean).map((msg) => (
+            <p
+              key={msg}
+              role="alert"
+              className="mt-4 rounded-lg bg-[#fff7ed] px-3 py-2 text-sm text-[#b45309] ring-1 ring-[#fdba74]/60"
+            >
+              {msg}
             </p>
-          ) : null}
+          ))}
         </section>
 
         {visibleLevels.length ? (
@@ -1186,7 +1202,7 @@ export default function Home() {
               <EducationBlock
                 key={level}
                 degreeLevel={level}
-                businessDegree={businessLevels.has(level)}
+                businessDegree={businessTags.get(level) ?? null}
                 value={q}
                 documents={documents}
                 fieldMeta={(field) => fieldMeta(field, level)}
@@ -1375,7 +1391,7 @@ function EducationBlock({
 }: {
   degreeLevel: DegreeLevel;
   /** Business Bachelor / Master / PhD: tagged for manual review. */
-  businessDegree: boolean;
+  businessDegree: BusinessTagKind | null;
   value: Bachelors;
   documents: CaseDocument[];
   fieldMeta: (field: string) => FieldSource | undefined;
@@ -1426,7 +1442,7 @@ function EducationBlock({
       {error ? <p role="alert" className="mb-3 text-sm text-[#b45309]">{error}</p> : null}
       {businessDegree ? (
         <div className="mb-3">
-          <BusinessDegreeTag />
+          <BusinessDegreeTag kind={businessDegree} />
         </div>
       ) : null}
       {levelNotes.length ? (
@@ -1509,14 +1525,14 @@ function EducationBlock({
 function LevelDocsSection({
   degreeLevel,
   documents,
-  uploadingKey,
+  isUploading,
   disabled,
   onUpload,
   onDelete,
 }: {
   degreeLevel: DegreeLevel;
   documents: CaseDocument[];
-  uploadingKey: string | null;
+  isUploading: (slotKey: string) => boolean;
   disabled: boolean;
   onUpload: (type: "TRANSCRIPT" | "CERTIFICATE", files: File[]) => void;
   onDelete: (docId: string) => void;
@@ -1542,7 +1558,7 @@ function LevelDocsSection({
           title="Transcript"
           hint="Multiple files allowed (e.g. multi-page photos)."
           docs={transcripts}
-          uploading={uploadingKey === `TRANSCRIPT:${degreeLevel}`}
+          uploading={isUploading(`TRANSCRIPT:${degreeLevel}`)}
           disabled={disabled}
           onUpload={(files) => onUpload("TRANSCRIPT", files)}
           onDelete={onDelete}
@@ -1551,7 +1567,7 @@ function LevelDocsSection({
           title="Certificate"
           hint="Multiple files allowed (e.g. multi-page photos)."
           docs={certificates}
-          uploading={uploadingKey === `CERTIFICATE:${degreeLevel}`}
+          uploading={isUploading(`CERTIFICATE:${degreeLevel}`)}
           disabled={disabled}
           onUpload={(files) => onUpload("CERTIFICATE", files)}
           onDelete={onDelete}

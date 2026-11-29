@@ -285,6 +285,10 @@ export type Gate1Qualification = {
   used: boolean;
   /** Short outcome for this qualification. */
   outcome: string;
+  /** Business-degree flag on this qualification's own title / field (absent on older results). */
+  businessDegree?: BusinessDegreeFlag | null;
+  /** Set aside next to an engineering qualification: its subjects are not scored. */
+  notUsedForAssessment?: boolean;
 };
 
 export type Gate1Decision = {

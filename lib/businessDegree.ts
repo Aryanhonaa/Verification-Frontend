@@ -1,6 +1,6 @@
 /**
  * Business-degree tag while the qualification is being entered (Upload &
- * details, Verify details). Same keywords and rule as the API's Gate 1 flag
+ * details, Verify details). Same keywords as the API's Gate 1 flag
  * (Verification-backend src/assess/businessDegree.ts); Gate 1 decides.
  */
 
@@ -26,6 +26,14 @@ const DEGREE_LEVELS = new Set(["bachelor", "master", "phd"]);
 
 export const BUSINESS_DEGREE_TAG = "Business degree – manual review";
 export const BUSINESS_DEGREE_NOTE = "Will go to manual review, not automatic scoring";
+export const BUSINESS_DEGREE_NOT_USED_TAG = "Business degree – not used for assessment";
+
+/**
+ * "manual_review": no engineering qualification on file, the case goes to
+ * manual review. "not_used": an engineering qualification is on file and is
+ * assessed; the business degree and its subjects are not used.
+ */
+export type BusinessTagKind = "manual_review" | "not_used";
 
 /** The business keyword in this title / field, or null (engineering words win). */
 export function businessKeyword(title: string | null | undefined, field?: string | null): string | null {
@@ -41,18 +49,22 @@ export type QualificationForTag = {
 };
 
 /**
- * Degree levels to tag: a business Bachelor / Master / PhD, unless an
- * engineering qualification is on file or the engineering-titled tick is set.
+ * Tag per qualification: each business Bachelor / Master / PhD, judged on its
+ * own title and field of study. The engineering-titled tick belongs to the
+ * other (non-business) degree, so it never removes the tag; it only means an
+ * engineering qualification is on file.
  */
-export function businessTaggedLevels(
+export function businessDegreeTags(
   quals: readonly QualificationForTag[],
   engineeringTitledDegree?: boolean | null,
-): Set<string> {
-  const tagged = new Set<string>();
-  if (engineeringTitledDegree) return tagged;
-  if (quals.some((q) => ENGINEERING_WORD.test(`${q.title ?? ""} ${q.field ?? ""}`))) return tagged;
-  for (const q of quals) {
-    if (DEGREE_LEVELS.has(q.degreeLevel) && businessKeyword(q.title, q.field)) tagged.add(q.degreeLevel);
-  }
-  return tagged;
+): Map<string, BusinessTagKind> {
+  const isBusiness = (q: QualificationForTag) =>
+    DEGREE_LEVELS.has(q.degreeLevel) && Boolean(businessKeyword(q.title, q.field));
+  const business = quals.filter(isBusiness);
+  const others = quals.filter((q) => !isBusiness(q));
+  const engineeringOnFile =
+    others.some((q) => ENGINEERING_WORD.test(`${q.title ?? ""} ${q.field ?? ""}`)) ||
+    (engineeringTitledDegree === true && others.some((q) => DEGREE_LEVELS.has(q.degreeLevel)));
+  const kind: BusinessTagKind = engineeringOnFile ? "not_used" : "manual_review";
+  return new Map(business.map((q) => [q.degreeLevel, kind]));
 }

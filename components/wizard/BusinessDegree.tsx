@@ -1,16 +1,31 @@
 import type { BusinessDegreeFlag } from "@/lib/types";
-import { BUSINESS_DEGREE_NOTE, BUSINESS_DEGREE_TAG } from "@/lib/businessDegree";
+import {
+  BUSINESS_DEGREE_NOT_USED_TAG,
+  BUSINESS_DEGREE_NOTE,
+  BUSINESS_DEGREE_TAG,
+  type BusinessTagKind,
+} from "@/lib/businessDegree";
 
 const ORANGE = "bg-[#fff7ed] text-[#b45309] ring-1 ring-[#fdba74]/60";
 
-/** Orange "Business degree – manual review" tag next to a qualification. */
-export function BusinessDegreeTag({ withNote = false }: { withNote?: boolean }) {
+/**
+ * Orange business-degree tag next to a qualification: "manual review" (the
+ * note is shown with `withNote`) or "not used for assessment".
+ */
+export function BusinessDegreeTag({
+  kind = "manual_review",
+  withNote = false,
+}: {
+  kind?: BusinessTagKind;
+  withNote?: boolean;
+}) {
+  const manual = kind === "manual_review";
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ORANGE}`}>
-        {BUSINESS_DEGREE_TAG}
+        {manual ? BUSINESS_DEGREE_TAG : BUSINESS_DEGREE_NOT_USED_TAG}
       </span>
-      {withNote ? <span className="text-xs text-[#b45309]">{BUSINESS_DEGREE_NOTE}</span> : null}
+      {withNote && manual ? <span className="text-xs text-[#b45309]">{BUSINESS_DEGREE_NOTE}</span> : null}
     </span>
   );
 }
@@ -61,5 +76,26 @@ export function BusinessDegreeBanner({
       )}
       <p className="mt-2">{flag.reason}</p>
     </section>
+  );
+}
+
+/**
+ * Info note on Assessment: a qualification Gate 1 set aside next to the
+ * engineering qualification that is scored (no manual-review block).
+ */
+export function NotUsedForAssessmentNote({
+  title,
+  reason,
+}: {
+  title: string;
+  reason: string;
+}) {
+  return (
+    <p
+      role="note"
+      className="rounded-xl border border-[#fdba74]/70 bg-[#fff7ed] px-3 py-2 text-xs leading-snug text-[#9a3412]"
+    >
+      <span className="font-semibold">{title} not used for assessment.</span> {reason}
+    </p>
   );
 }
