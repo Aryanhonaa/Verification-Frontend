@@ -82,7 +82,11 @@ async function api<T>(
     headers.set("Content-Type", "application/json");
   }
   const send = async () => {
-    const res = await fetch(`${API_URL}${path}`, { ...requestInit, headers });
+    const res = await fetch(`${API_URL}${path}`, {
+      ...requestInit,
+      headers,
+      cache: requestInit.cache ?? "no-store",
+    });
     const data: unknown = await res.json().catch(() => ({}));
     return { status: res.status, ok: res.ok, data };
   };
